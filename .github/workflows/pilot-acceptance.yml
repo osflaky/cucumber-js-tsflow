@@ -1,0 +1,45 @@
+# Pilot acceptance test (test-only). Runs ONE scenario: cucumber-tsflow-specs/features/pilot_features/237_fixed.feature
+# Branch pilot-fixed-237: generated step definitions, fixed arm (phase 3)
+name: Pilot acceptance
+
+on:
+  push:
+    branches: ['pilot-**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  acceptance:
+    name: Run target scenario
+    runs-on: ubuntu-latest
+    env:
+      PILOT_FEATURE: cucumber-tsflow-specs/features/pilot_features/237_fixed.feature
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.0
+      - name: Setup Node.js
+        uses: actions/setup-node@v6.4.0
+        with:
+          node-version: 24
+      - name: Install npm packages
+        run: npm ci
+      - name: Repair peer symlinks (environment only)
+        # The fix-peer-cucumber script makes self-referencing links (ELOOP); point them
+        # to the root @cucumber/cucumber. No test code changes.
+        run: |
+          for d in cucumber-tsflow cucumber-tsflow-specs; do
+            rm -rf "$d/node_modules/@cucumber/cucumber"
+            ln -s ../../../node_modules/@cucumber/cucumber "$d/node_modules/@cucumber/cucumber"
+          done
+      - name: Build
+        run: npm run build
+      - name: Run target scenario
+        run: npx cucumber-js --config cucumber.pilot.js -p default --format progress --format json:reports/pilot-cucumber.json "$PILOT_FEATURE"
+      - name: Upload cucumber report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pilot-report
+          path: reports/
